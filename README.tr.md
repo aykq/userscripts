@@ -74,6 +74,10 @@ Tarayıcı bir video dosyasını doğrudan oynattığında ya da sayfa tarayıc�
 
 - Sol ve sağ ok: 10 saniye geri ya da ileri. Shift basılıyken 30 saniye.
 - Zaman çubuğunun üstünde tekerlek: her çentikte 10 saniye, Shift ile 30. Yukarı kaydırmak ileri sarar.
+- Sessiz düğmesi ya da ses çubuğunun üstünde tekerlek (Firefox): ses %5 artar ya da azalır.
+- Videolar kendi kendine başlamaz, oynat'a basmanı bekler.
+- Son ses seviyesi ve sessiz ayarı, hangi sitede olursa olsun sonraki videoya taşınır.
+- Firefox: arka plan sekmesinde açılan video, o sekmeye geçene kadar indirilmez; diğer sekmelerini yavaşlatmaz.
 
 Her sitede çalışır ama yalnız tarayıcının kendi kontrollerini gösteren videolara dokunur; kendi kontrolleri olan oynatıcılar (YouTube, Twitch vb.) etkilenmez. Userscript yöneticisinin dosya URL'lerine erişimine izin verdiysen yerel dosyalarda da çalışır.
 

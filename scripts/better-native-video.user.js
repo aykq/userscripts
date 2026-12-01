@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Better Native Video
 // @namespace    https://github.com/aykq/userscripts
-// @version      1.5
-// @description  Left/Right arrows and the mouse wheel over the timeline seek 10 seconds (30 with Shift) on native HTML5 video controls. On media-chrome players (Immich) the wheel seeks over the timeline and changes volume over the volume control.
+// @version      1.7
+// @description  Left/Right arrows and the mouse wheel over the timeline seek 10 seconds (30 with Shift) on native HTML5 video controls, which no longer autoplay and remember the last volume; in Firefox the wheel over the mute button and volume slider changes volume, and videos opened in background tabs wait to download until the tab is shown. On media-chrome players (Immich) the wheel seeks over the timeline and changes volume over the volume control.
 // @author       aykq
 // @license      MIT
 // @homepageURL  https://github.com/aykq/userscripts
@@ -12,7 +12,8 @@
 // @match        *://*/*
 // @match        file:///*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
 // ==/UserScript==
 
 (() => {
@@ -36,6 +37,32 @@
   const seek = (video, delta) => {
     const end = Number.isFinite(video.duration) ? video.duration : Infinity;
     video.currentTime = Math.min(end, Math.max(0, video.currentTime + delta));
+  };
+
+  const changeVolume = (media, up) => {
+    if (up && media.muted) media.muted = false;
+    const v = Math.round((media.volume + (up ? VOLUME_STEP : -VOLUME_STEP)) * 100) / 100;
+    media.volume = Math.min(1, Math.max(0, v));
+  };
+
+  const IS_FIREFOX = /Firefox\//.test(navigator.userAgent);
+
+  // Must match Firefox's toolkit videocontrols.css; the control bar is in a closed shadow root.
+  const FF_BAR_HEIGHT = 40;
+  const FF_BAR_PADDING = 9;
+  const FF_BUTTON = 30;
+  const FF_MIN_WIDTH_WITH_VOLUME = 380;
+  const isOverFirefoxVolume = (video, e) => {
+    const rect = video.getBoundingClientRect();
+    if (rect.width < FF_MIN_WIDTH_WITH_VOLUME) return false;
+    if (e.clientY < rect.bottom - FF_BAR_HEIGHT || e.clientY > rect.bottom) return false;
+    const hasCaptions = Array.prototype.some.call(video.textTracks,
+      (t) => t.kind === 'subtitles' || t.kind === 'captions');
+    const right = rect.right - FF_BAR_PADDING
+      - (document.fullscreenEnabled ? FF_BUTTON : 0)
+      - (hasCaptions ? FF_BUTTON : 0);
+    const volumeStack = rect.width >= 420 ? 70 : 58;
+    return e.clientX <= right && e.clientX >= right - volumeStack - FF_BUTTON;
   };
 
   const install = () => {
@@ -109,9 +136,7 @@
         const step = e.shiftKey ? SHIFT_STEP : STEP;
         seek(media, up ? step : -step);
       } else {
-        if (up && media.muted) media.muted = false;
-        const v = Math.round((media.volume + (up ? VOLUME_STEP : -VOLUME_STEP)) * 100) / 100;
-        media.volume = Math.min(1, Math.max(0, v));
+        changeVolume(media, up);
       }
       return true;
     };
@@ -122,16 +147,108 @@
       const video = findVideo(e);
       if (!video || !video.controls) return;
       const rect = video.getBoundingClientRect();
-      if (e.clientY < rect.bottom - TIMELINE_BAND || e.clientY > rect.bottom) return;
+      const onVolume = IS_FIREFOX && isOverFirefoxVolume(video, e);
+      if (!onVolume && (e.clientY < rect.bottom - TIMELINE_BAND || e.clientY > rect.bottom)) return;
 
       e.preventDefault();
       e.stopImmediatePropagation();
       const up = wheelDirection(e, video);
       if (up === null) return;
+      if (onVolume) {
+        changeVolume(video, up);
+        return;
+      }
       const step = e.shiftKey ? SHIFT_STEP : STEP;
       seek(video, up ? step : -step);
     }, { capture: true, passive: false });
   };
+
+  const VOLUME_KEY = 'volume';
+  const autoplayBlocked = new WeakSet();
+  const prepare = (video) => {
+    if (!video.controls || video.dataset.bnvReady) return;
+    video.dataset.bnvReady = '1';
+    if (video.autoplay) {
+      video.autoplay = false;
+      autoplayBlocked.add(video);
+    }
+    const saved = GM_getValue(VOLUME_KEY, null);
+    if (saved) {
+      video.volume = saved.volume;
+      video.muted = saved.muted;
+    }
+  };
+  window.addEventListener('loadstart', (e) => {
+    if (e.target instanceof HTMLVideoElement) prepare(e.target);
+  }, true);
+  window.addEventListener('play', (e) => {
+    const video = e.target;
+    if (!autoplayBlocked.has(video)) return;
+    if (navigator.userActivation && !navigator.userActivation.isActive) {
+      video.pause();
+      return;
+    }
+    autoplayBlocked.delete(video);
+  }, true);
+  window.addEventListener('volumechange', (e) => {
+    const video = e.target;
+    if (!(video instanceof HTMLVideoElement) || !video.dataset.bnvReady) return;
+    GM_setValue(VOLUME_KEY, { volume: video.volume, muted: video.muted });
+  }, true);
+  const prepareExisting = () => document.querySelectorAll('video').forEach((v) => {
+    const wasPlaying = !v.paused;
+    if (v.autoplay && wasPlaying && navigator.userActivation && !navigator.userActivation.isActive) v.pause();
+    prepare(v);
+  });
+  document.addEventListener('DOMContentLoaded', prepareExisting);
+  prepareExisting();
+
+  const deferBackgroundLoads = () => {
+    const parked = new Map();
+    const park = (video) => {
+      if (!document.hidden || parked.has(video)) return;
+      const src = video.currentSrc || video.src;
+      if (!/^(https?|file):/i.test(src)) return;
+      // With <source> children, dropping src would just restart source selection and load again.
+      if (!video.hasAttribute('src') && video.querySelector('source')) return;
+      parked.set(video, {
+        src,
+        autoplay: video.autoplay,
+        preload: video.getAttribute('preload'),
+        time: video.currentTime,
+      });
+      video.autoplay = false;
+      video.preload = 'none';
+      video.removeAttribute('src');
+      video.load();
+    };
+    const onLoadStart = (e) => {
+      if (e.target instanceof HTMLVideoElement) park(e.target);
+    };
+    const scan = () => document.querySelectorAll('video').forEach((v) => {
+      if (v.networkState === HTMLMediaElement.NETWORK_LOADING) park(v);
+    });
+    const onVisible = () => {
+      if (document.hidden) return;
+      window.removeEventListener('loadstart', onLoadStart, true);
+      document.removeEventListener('DOMContentLoaded', scan);
+      document.removeEventListener('visibilitychange', onVisible);
+      for (const [video, s] of parked) {
+        if (s.preload === null) video.removeAttribute('preload');
+        else video.setAttribute('preload', s.preload);
+        video.autoplay = s.autoplay;
+        video.src = s.src;
+        if (s.time) video.currentTime = s.time;
+        if (s.autoplay) video.play().catch(() => {});
+      }
+      parked.clear();
+    };
+    window.addEventListener('loadstart', onLoadStart, true);
+    document.addEventListener('DOMContentLoaded', scan);
+    document.addEventListener('visibilitychange', onVisible);
+    scan();
+  };
+  if (document.hidden) deferBackgroundLoads();
 
   // Media events do not bubble; they only reach window in the capture phase.
   const onMedia = (e) => {

@@ -74,7 +74,7 @@ When a browser plays a video file directly, or a page uses the browser's built-i
 
 - Left and Right arrows: 10 seconds back or forward. Hold Shift for 30 seconds.
 - Mouse wheel over the timeline: 10 seconds per notch, 30 with Shift. Scrolling up goes forward.
-- Mouse wheel over the mute button or volume slider (Firefox): volume up or down by 5%.
+- Mouse wheel over the mute button or volume slider: volume up or down by 5%.
 - Videos don't start on their own; they wait for you to press play.
 - The last volume and mute setting carry over to the next video, on any site.
 - Firefox: a video opened in a background tab doesn't download until you switch to that tab, so it doesn't slow down your other tabs.

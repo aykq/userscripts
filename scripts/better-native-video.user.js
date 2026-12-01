@@ -2,7 +2,7 @@
 // @name         Better Native Video
 // @namespace    https://github.com/aykq/userscripts
 // @version      1.7
-// @description  Left/Right arrows and the mouse wheel over the timeline seek 10 seconds (30 with Shift) on native HTML5 video controls, which no longer autoplay and remember the last volume; in Firefox the wheel over the mute button and volume slider changes volume, and videos opened in background tabs wait to download until the tab is shown. On media-chrome players (Immich) the wheel seeks over the timeline and changes volume over the volume control.
+// @description  Left/Right arrows and the mouse wheel over the timeline seek 10 seconds (30 with Shift) on native HTML5 video controls, which no longer autoplay and remember the last volume; the wheel over the mute button and volume slider changes volume, and in Firefox videos opened in background tabs wait to download until the tab is shown. On media-chrome players (Immich) the wheel seeks over the timeline and changes volume over the volume control.
 // @author       aykq
 // @license      MIT
 // @homepageURL  https://github.com/aykq/userscripts
@@ -64,6 +64,22 @@
     const volumeStack = rect.width >= 420 ? 70 : 58;
     return e.clientX <= right && e.clientX >= right - volumeStack - FF_BUTTON;
   };
+
+  // Must match Chromium's native media controls layout (measured in Brave 158).
+  const CR_ROW_TOP = 66;
+  const CR_ROW_BOTTOM = 30;
+  const CR_BUTTON = 48;
+  const CR_GAP = 4;
+  const CR_VOLUME_PILL = 112;
+  const CR_MIN_WIDTH_WITH_VOLUME = 380;
+  const isOverChromiumVolume = (video, e) => {
+    const rect = video.getBoundingClientRect();
+    if (rect.width < CR_MIN_WIDTH_WITH_VOLUME) return false;
+    if (e.clientY < rect.bottom - CR_ROW_TOP || e.clientY > rect.bottom - CR_ROW_BOTTOM) return false;
+    const right = rect.right - CR_BUTTON - (document.fullscreenEnabled ? CR_BUTTON : 0) - CR_GAP;
+    return e.clientX <= right && e.clientX >= right - CR_VOLUME_PILL;
+  };
+  const isOverVolume = (video, e) => (IS_FIREFOX ? isOverFirefoxVolume(video, e) : isOverChromiumVolume(video, e));
 
   const install = () => {
     // Keys pressed while a native control (timeline) is focused never reach page listeners; pull focus back to the video.
@@ -147,7 +163,7 @@
       const video = findVideo(e);
       if (!video || !video.controls) return;
       const rect = video.getBoundingClientRect();
-      const onVolume = IS_FIREFOX && isOverFirefoxVolume(video, e);
+      const onVolume = isOverVolume(video, e);
       if (!onVolume && (e.clientY < rect.bottom - TIMELINE_BAND || e.clientY > rect.bottom)) return;
 
       e.preventDefault();

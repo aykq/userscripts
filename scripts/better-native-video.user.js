@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Better Native Video
 // @namespace    https://github.com/aykq/userscripts
-// @version      1.7
+// @version      1.8
 // @description  Left/Right arrows and the mouse wheel over the timeline seek 10 seconds (30 with Shift) on native HTML5 video controls, which no longer autoplay and remember the last volume; the wheel over the mute button and volume slider changes volume, and in Firefox videos opened in background tabs wait to download until the tab is shown. On media-chrome players (Immich) the wheel seeks over the timeline and changes volume over the volume control.
 // @author       aykq
 // @license      MIT
@@ -45,7 +45,8 @@
     media.volume = Math.min(1, Math.max(0, v));
   };
 
-  const IS_FIREFOX = /Firefox\//.test(navigator.userAgent);
+  // Not navigator.userAgent: Firefox mirrors a spoofed User-Agent request header into it.
+  const IS_FIREFOX = typeof window.mozInnerScreenX === 'number';
 
   // Must match Firefox's toolkit videocontrols.css; the control bar is in a closed shadow root.
   const FF_BAR_HEIGHT = 40;

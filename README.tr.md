@@ -9,6 +9,7 @@ Userscript'lerim.
 - [YouTube Stop Autoplay + HQ Thumbnail](#youtube-stop-autoplay--hq-thumbnail)
 - [Better Native Video](#better-native-video)
 - [Kick Player Controls](#kick-player-controls)
+- [X Video Max Quality](#x-video-max-quality)
 
 ## YouTube Stop Autoplay + HQ Thumbnail
 
@@ -96,6 +97,18 @@ kick.com'daki oynatıcı için fare ve klavye kontrolleri.
 Kick sayfasını ara sıra değiştirir. Bir kontrol çalışmayı bırakırsa issue aç.
 
 Tekerlekle ses, orta tıkla sessiz ve hep görünen kaydırıcı, Pabli'nin MIT lisanslı [Kick Volume Wheel Control](https://greasyfork.org/scripts/517942) scriptine dayanır.
+
+## X Video Max Quality
+
+[Kur](https://raw.githubusercontent.com/aykq/userscripts/main/scripts/x-video-max-quality.user.js)
+
+x.com'daki video oynatıcı Otomatik kalitede kaliteyi bağlantının ne kadar hızlı göründüğüne göre seçer ve her an daha düşüğüne geçebilir. Bu script Otomatik'in hep videonun en yüksek kalitesini kullanmasını sağlar.
+
+Diğer kaliteler silinmez. Oynatıcının ayar menüsündeki kalite seçeneğinden istediğin zaman elle seçebilirsin. Sayfayı yenileyince yine en yükseğe döner.
+
+Bağlantın yavaşladığında Otomatik artık düşük kaliteye inmez, bu yüzden yavaş ağda video dolmak için durabilir. Böyle olursa menüden daha düşük bir kalite seç.
+
+Yalnız videolar için. Fotoğraflara dokunmaz.
 
 ## Lisans
 

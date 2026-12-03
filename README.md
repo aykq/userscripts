@@ -9,6 +9,7 @@ You need [Violentmonkey](https://violentmonkey.github.io/) or [Tampermonkey](htt
 - [YouTube Stop Autoplay + HQ Thumbnail](#youtube-stop-autoplay--hq-thumbnail)
 - [Better Native Video](#better-native-video)
 - [Kick Player Controls](#kick-player-controls)
+- [X Video Max Quality](#x-video-max-quality)
 
 ## YouTube Stop Autoplay + HQ Thumbnail
 
@@ -96,6 +97,18 @@ Mouse and keyboard controls for the player on kick.com.
 Kick changes its page from time to time. If a control stops working, open an issue.
 
 The volume wheel, middle click mute and always visible slider are based on [Kick Volume Wheel Control](https://greasyfork.org/scripts/517942) by Pabli, released under the MIT License.
+
+## X Video Max Quality
+
+[Install](https://raw.githubusercontent.com/aykq/userscripts/main/scripts/x-video-max-quality.user.js)
+
+On Auto, the video player on x.com picks a quality based on how fast your connection seems, and it can switch to a lower one at any time. This script makes Auto always use the highest quality the video has.
+
+The other qualities are not removed. Open the player's settings menu, go to Video quality and pick one by hand whenever you want. Reloading the page brings it back to the highest.
+
+Auto no longer drops to a lower quality when your connection slows down, so on a slow network the video may pause to buffer instead. If that happens, pick a lower quality from the menu.
+
+Videos only. Photos are not affected.
 
 ## License
 

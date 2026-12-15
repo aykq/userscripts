@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kick Player Controls
 // @namespace    https://github.com/aykq/userscripts
-// @version      2.1
+// @version      2.2
 // @description  VODs: arrow keys seek 10 seconds, the wheel over the timeline seeks 10 (30 with Shift). Live and VOD: the wheel over the player changes volume, middle click or M mutes, and the volume slider stays visible.
 // @author       aykq
 // @license      MIT
@@ -26,6 +26,8 @@
   const VOLUME_STEP = 5;
   const WHEEL_NOTCH = 100;
   const SEEKBAR_SLACK = 4;
+  const SEEK_DEBOUNCE = 150;
+  const SEEK_MAX_WAIT = 400;
   const VOD_PATH = /^\/[^/]+\/videos\/[0-9a-f-]{36}\/?$/i;
 
   const PLAYER = '#injected-embedded-channel-player-video';
@@ -42,10 +44,44 @@
     return tag === 'input' || tag === 'textarea' || target.isContentEditable || 'input' in target.dataset;
   };
 
-  const seek = (delta) => {
+  const canSeek = () => {
     const video = getVideo();
-    if (!video || !Number.isFinite(video.duration) || video.readyState < 1) return false;
+    return !!video && Number.isFinite(video.duration) && video.readyState >= 1;
+  };
+
+  const seek = (delta) => {
+    if (!canSeek()) return false;
+    const video = getVideo();
     video.currentTime = Math.min(video.duration - 1, Math.max(0, video.currentTime + delta));
+    return true;
+  };
+
+  // Every currentTime write rebuffers the HLS player, so rapid seeks are merged into one.
+  let pendingSeek = 0;
+  let pendingVideo = null;
+  let pendingSince = 0;
+  let seekTimer = 0;
+  const flushSeek = () => {
+    clearTimeout(seekTimer);
+    const total = pendingSeek;
+    const video = pendingVideo;
+    pendingSeek = 0;
+    pendingVideo = null;
+    if (total && video === getVideo() && isVod()) seek(total);
+  };
+  const queueSeek = (delta) => {
+    if (!canSeek()) return false;
+    const video = getVideo();
+    const now = performance.now();
+    if (pendingVideo !== video) {
+      pendingSeek = 0;
+      pendingVideo = video;
+      pendingSince = now;
+    }
+    pendingSeek += delta;
+    clearTimeout(seekTimer);
+    if (now - pendingSince >= SEEK_MAX_WAIT) flushSeek();
+    else seekTimer = setTimeout(flushSeek, SEEK_DEBOUNCE);
     return true;
   };
 
@@ -108,7 +144,7 @@
 
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       if (!isVod()) return;
-      if (!seek(e.key === 'ArrowRight' ? STEP : -STEP)) return;
+      if (!queueSeek(e.key === 'ArrowRight' ? STEP : -STEP)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
     } else if (e.key === 'm' || e.key === 'M') {
@@ -151,7 +187,7 @@
       wheelAcc = 0;
     }
     if (mode === 'volume') changeVolume(steps);
-    else seek(steps * (mode === 'seekBig' ? BIG_STEP : STEP));
+    else queueSeek(steps * (mode === 'seekBig' ? BIG_STEP : STEP));
   }, { capture: true, passive: false });
 
   window.addEventListener('mousedown', (e) => {

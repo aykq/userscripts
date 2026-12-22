@@ -9,6 +9,7 @@ You need [Violentmonkey](https://violentmonkey.github.io/) or [Tampermonkey](htt
 - [YouTube Stop Autoplay + HQ Thumbnail](#youtube-stop-autoplay--hq-thumbnail)
 - [Better Native Video](#better-native-video)
 - [Kick Player Controls](#kick-player-controls)
+- [Kick Performance](#kick-performance)
 - [X Video Max Quality](#x-video-max-quality)
 
 ## YouTube Stop Autoplay + HQ Thumbnail
@@ -97,6 +98,23 @@ Mouse and keyboard controls for the player on kick.com.
 Kick changes its page from time to time. If a control stops working, open an issue.
 
 The volume wheel, middle click mute and always visible slider are based on [Kick Volume Wheel Control](https://greasyfork.org/scripts/517942) by Pabli, released under the MIT License.
+
+## Kick Performance
+
+[Install](https://raw.githubusercontent.com/aykq/userscripts/main/scripts/kick-performance.user.js)
+
+Kick's new design is full of visual effects. They make the site feel heavy and keep your computer busy for as long as a stream is open. This script turns off the heaviest ones and leaves the rest of the site as it is.
+
+- The colored glow around the player (Kick calls it Ambient mode) is off.
+- The header, menus and labels get plain dark backgrounds instead of the blurred glass look.
+- Decorative animations that never stop are off. The gifter ranking above the chat only scrolls while the cursor is over it.
+- When you move the mouse over the player, the buttons and their tooltips show up right away.
+
+In my tests, the browser's graphics load while watching a live stream dropped by about half. The result depends on your computer and the stream.
+
+The script turns off Ambient mode through Kick's own setting, so it stays off even if you remove the script. You can turn it back on from the gear menu in the player.
+
+It works alongside [Kick Player Controls](#kick-player-controls). Kick changes its page from time to time, so if something looks wrong, open an issue.
 
 ## X Video Max Quality
 

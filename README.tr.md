@@ -9,6 +9,7 @@ Userscript'lerim.
 - [YouTube Stop Autoplay + HQ Thumbnail](#youtube-stop-autoplay--hq-thumbnail)
 - [Better Native Video](#better-native-video)
 - [Kick Player Controls](#kick-player-controls)
+- [Kick Performance](#kick-performance)
 - [X Video Max Quality](#x-video-max-quality)
 
 ## YouTube Stop Autoplay + HQ Thumbnail
@@ -97,6 +98,23 @@ kick.com'daki oynatıcı için fare ve klavye kontrolleri.
 Kick sayfasını ara sıra değiştirir. Bir kontrol çalışmayı bırakırsa issue aç.
 
 Tekerlekle ses, orta tıkla sessiz ve hep görünen kaydırıcı, Pabli'nin MIT lisanslı [Kick Volume Wheel Control](https://greasyfork.org/scripts/517942) scriptine dayanır.
+
+## Kick Performance
+
+[Kur](https://raw.githubusercontent.com/aykq/userscripts/main/scripts/kick-performance.user.js)
+
+Kick'in yeni tasarımı görsel efektlerle dolu. Bu efektler siteyi ağırlaştırıyor ve yayın açık kaldığı sürece bilgisayarı gereksiz yere yoruyor. Bu script en çok yoran efektleri kapatır, sitenin geri kalanına dokunmaz.
+
+- Oynatıcının çevresindeki renkli ışık (Kick'teki adıyla Ambient mode) kapanır.
+- Üst menü, açılan menüler ve etiketler bulanık cam görünümü yerine düz koyu arka plan kullanır.
+- Sürekli oynayan süs animasyonları durur. Sohbetin üstündeki hediye sıralaması yalnız fareyle üzerine gelince kayar.
+- Fareyi oynatıcının üzerine getirince düğmeler ve açıklamaları beklemeden görünür.
+
+Denemelerimde, canlı yayın izlerken tarayıcının grafik yükü yaklaşık yarıya indi. Sonuç bilgisayara ve yayına göre değişir.
+
+Script, Ambient mode'u Kick'in kendi ayarından kapatır. Bu yüzden script'i kaldırsan bile kapalı kalır; oynatıcıdaki dişli menüsünden yeniden açabilirsin.
+
+[Kick Player Controls](#kick-player-controls) ile birlikte çalışır. Kick sayfasını ara sıra değiştirir; bir şey bozuk görünürse issue aç.
 
 ## X Video Max Quality
 

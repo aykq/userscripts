@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Better Native Video
 // @namespace    https://github.com/aykq/userscripts
-// @version      1.8
+// @version      1.9
 // @description  Left/Right arrows and the mouse wheel over the timeline seek 10 seconds (30 with Shift) on native HTML5 video controls, which no longer autoplay and remember the last volume; the wheel over the mute button and volume slider changes volume, and in Firefox videos opened in background tabs wait to download until the tab is shown. On media-chrome players (Immich) the wheel seeks over the timeline and changes volume over the volume control.
 // @author       aykq
 // @license      MIT
@@ -85,16 +85,34 @@
   const install = () => {
     // Keys pressed while a native control (timeline) is focused never reach page listeners; pull focus back to the video.
     let refocusing = false;
-    window.addEventListener('focusin', (e) => {
-      if (refocusing) return;
-      const video = findVideo(e);
-      if (!video || !video.controls) return;
-      setTimeout(() => {
+    const pendingRefocus = new WeakSet();
+    const refocus = (video) => {
+      if (pendingRefocus.has(video)) return;
+      pendingRefocus.add(video);
+      const run = () => {
+        // Refocusing while the button is still down cancels a timeline drag in Firefox; mouseup never reaches the page.
+        if (video.matches(':active')) {
+          requestAnimationFrame(run);
+          return;
+        }
+        pendingRefocus.delete(video);
+        if (video.getRootNode().activeElement !== video) return;
         refocusing = true;
         video.blur();
         video.focus({ preventScroll: true });
         refocusing = false;
-      }, 0);
+      };
+      setTimeout(run, 0);
+    };
+    window.addEventListener('focusin', (e) => {
+      if (refocusing) return;
+      const video = findVideo(e);
+      if (video && video.controls) refocus(video);
+    }, true);
+    // Clicking the timeline again while the video already has focus fires no focusin.
+    window.addEventListener('seeking', (e) => {
+      const video = e.target;
+      if (video instanceof HTMLVideoElement && video.controls && video.matches(':active')) refocus(video);
     }, true);
 
     window.addEventListener('keydown', (e) => {
@@ -187,6 +205,8 @@
     video.dataset.bnvReady = '1';
     if (video.autoplay) {
       video.autoplay = false;
+      // Without autoplay, Chromium stops buffering a paused video after a few seconds of data.
+      video.preload = 'auto';
       autoplayBlocked.add(video);
     }
     const saved = GM_getValue(VOLUME_KEY, null);

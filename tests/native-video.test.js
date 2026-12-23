@@ -4,9 +4,15 @@ import { run, event, Target, FakeElement } from './helpers.js';
 
 class Media extends FakeElement {
   static NETWORK_LOADING = 2;
+  // Real media elements throw on a volume outside [0, 1].
+  get volume() { return this.level ?? 1; }
+  set volume(v) {
+    if (!(v >= 0 && v <= 1)) throw new Error(`volume ${v}`);
+    this.level = v;
+  }
   constructor(props) {
     super({
-      tagName: 'VIDEO', localName: 'video', controls: true, autoplay: false, paused: true, muted: false, volume: 1,
+      tagName: 'VIDEO', localName: 'video', controls: true, autoplay: false, paused: true, muted: false,
       currentTime: 100, duration: 600, preload: '', textTracks: [], currentSrc: '', src: '', networkState: 1,
       rect: { left: 0, top: 0, right: 800, bottom: 450, width: 800, height: 450 }, ...props,
     });
@@ -122,6 +128,25 @@ test('volume and mute are remembered and applied to the next video', () => {
   const b = new Media();
   p.send('loadstart', { target: b });
   assert.deepEqual([b.volume, b.muted], [0.3, true]);
+});
+
+test('a corrupt remembered volume is replaced by the next change', () => {
+  const p = load({ stored: { volume: 5, muted: false } }); p.start();
+  const v = new Media({ autoplay: true });
+  assert.throws(() => p.send('loadstart', { target: v }));
+  assert.equal(v.autoplay, false);
+  v.volume = 0.6;
+  p.send('volumechange', { target: v });
+  assert.equal(p.store.volume.volume, 0.6);
+});
+
+test('Firefox: the wheel over its volume slider changes volume, not position', () => {
+  const p = load({ firefox: true }); p.start();
+  const v = new Media({ volume: 0.5 });
+  p.wheel(v, { clientX: 700, clientY: 430 });
+  assert.deepEqual([v.volume, v.currentTime], [0.55, 100]);
+  p.wheel(v, { clientX: 100, clientY: 430 });
+  assert.deepEqual([v.volume, v.currentTime], [0.55, 110]);
 });
 
 test('custom players neither receive nor overwrite the remembered volume', () => {

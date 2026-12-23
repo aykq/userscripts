@@ -79,7 +79,7 @@
   const origFetch = window.fetch;
   window.fetch = async function (input, init) {
     const res = await origFetch.apply(this, arguments);
-    const url = typeof input === 'string' ? input : input && input.url;
+    const url = (input && input.url) || input;
     if (!isPlaylistUrl(url) || !res.ok) return res;
     try {
       const text = await res.clone().text();

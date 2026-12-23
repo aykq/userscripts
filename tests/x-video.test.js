@@ -79,7 +79,7 @@ test('fetch returns the original response for errors and other URLs', async () =
   assert.equal(await load(async () => other).ctx.fetch('https://x.com/api'), other);
 });
 
-test('fetch rewrites a URL object too', { todo: 'fetch(new URL(...)) is passed through unfiltered' }, async () => {
+test('fetch rewrites a URL object too', async () => {
   const res = await load().ctx.fetch(new URL(URL_M3U8));
   assert.ok(bandwidths(await res.text()).includes(1000));
 });

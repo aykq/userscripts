@@ -270,6 +270,8 @@ test('the buffer limit is raised only for the field holding the default', async 
   const read = (code) => vm.runInContext(code, p.ctx);
   assert.equal(read('(() => { const o = {}; o.zz = 20971520; return o.zz; })()'), 20971520 * 6);
   assert.equal(read('(() => { const o = {}; o.zz = 5; return o.zz; })()'), 5);
+  assert.equal(read('(() => { const o = {}; o.zz = 20971520; o.zz = 1e8; return o.zz; })()'), 134217728);
+  assert.equal(read('(() => { const o = {}; o.zz = 20971520; o.zz = 2e8; return o.zz; })()'), 2e8);
   p.menu.bufferBoost.fn();
   assert.equal(read('(() => { const o = {}; o.zz = 20971520; return o.zz; })()'), 20971520);
 });

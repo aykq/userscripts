@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         X Video Max Quality
 // @namespace    https://github.com/aykq/userscripts
-// @version      0.2.0
+// @version      0.2.1
 // @description  Videos on X play in the highest quality from the start. Lower qualities stay in the player's menu, so you can still pick one by hand.
 // @author       aykq
 // @license      MIT

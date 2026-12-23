@@ -45,12 +45,13 @@ function load({ gm = {}, local = storage(), session = storage(), player = true, 
     createElement: () => new FakeElement(),
   });
   Object.defineProperty(document, 'cookie', { get: () => state.cookie, set: (v) => { state.written = v; } });
+  const location = { hostname: 'www.youtube.com' };
   const menu = {};
   const store = { ...gm };
   const ctx = run('yt-watch-stop-autoplay', {
     window, document, ...t, localStorage: local, sessionStorage: session,
     Element: FakeElement, HTMLMediaElement, DOMException, URLSearchParams,
-    Image: class {}, location: { hostname: 'www.youtube.com' }, innerHeight: 900, innerWidth: 1600,
+    Image: class {}, location, innerHeight: 900, innerWidth: 1600,
     GM_getValue: (k, d) => store[k] ?? d, GM_setValue: (k, v) => { store[k] = v; },
     GM_registerMenuCommand: (label, fn, o) => { menu[o.id] = { label, fn }; },
     fetch: async () => ({ text: async () => '' }),
@@ -63,7 +64,7 @@ function load({ gm = {}, local = storage(), session = storage(), player = true, 
   // column: 0 speed, 1 seek, 2 volume
   const wheel = (column, deltaY = -100) => { t.tick(100); return winEvent('wheel', { target: video, clientX: 150 + 300 * column, clientY: 100, deltaY }); };
   const click = (column, row = 0) => winEvent('click', { target: video, clientX: 150 + 300 * column, clientY: 100 + 200 * row });
-  return { t, ctx, window, document, video, player: playerEl, state, store, menu, local, session, docEvent, winEvent, overlay, clickOverlay, wheel, click };
+  return { t, ctx, location, window, document, video, player: playerEl, state, store, menu, local, session, docEvent, winEvent, overlay, clickOverlay, wheel, click };
 }
 
 const playing = (opts) => { const p = load(opts); p.clickOverlay(); return p; };
@@ -106,8 +107,7 @@ test('moving to the next video blocks it again', async () => {
   await assert.rejects(p.video.play());
 });
 
-test('after navigating with the same video still loaded, pause and play keep working',
-  { todo: 'playAllowed is cleared on every navigation and only restored for a new video id' }, async () => {
+test('after navigating with the same video still loaded, pause and play keep working', async () => {
     const p = playing();
     p.video.currentTime = 250;
     p.docEvent('yt-navigate-start');
@@ -116,6 +116,56 @@ test('after navigating with the same video still loaded, pause and play keep wor
     p.video.pause();
     await p.video.play();
   });
+
+const navigate = (p, url = {}) => {
+  p.docEvent('yt-navigate-start');
+  Object.assign(p.location, url);
+  p.docEvent('yt-navigate-finish');
+};
+
+test('the same video keeps playing right after a navigation', async () => {
+  for (const url of [{}, { pathname: '/watch', search: '?v=aaa&t=30s' }, { pathname: '/shorts/aaa', search: '' }]) {
+    const p = playing();
+    navigate(p, url);
+    p.video.pause();
+    await p.video.play();
+    p.docEvent('play', { target: p.video });
+    assert.equal(p.video.paused, false);
+  }
+});
+
+test('a URL naming another video blocks while the player still reports the old one', async () => {
+  for (const url of [{ pathname: '/watch', search: '?v=bbb' }, { pathname: '/shorts/bbb', search: '' }]) {
+    const p = playing();
+    navigate(p, url);
+    await assert.rejects(p.video.play());
+  }
+});
+
+test('nothing plays between navigation start and finish', async () => {
+  const p = playing();
+  p.docEvent('yt-navigate-start');
+  await assert.rejects(p.video.play());
+});
+
+test('a video that was never clicked stays blocked after a navigation', async () => {
+  const p = load();
+  navigate(p);
+  await assert.rejects(p.video.play());
+});
+
+test('the allowance does not reach another player or survive a video change', async () => {
+  const p = playing();
+  navigate(p);
+  const trailer = new p.ctx.HTMLMediaElement({ ancestors: ['#c4-player', '#movie_player, #shorts-player, #c4-player'] });
+  trailer.closest = () => ({ getVideoData: () => ({ video_id: 'ccc' }) });
+  await assert.rejects(trailer.play());
+  p.player.id = 'bbb';
+  navigate(p);
+  p.t.tick(200);
+  p.player.id = 'aaa';
+  await assert.rejects(p.video.play());
+});
 
 test('a page without a player is left alone and polling stops', () => {
   const p = load({ player: false });

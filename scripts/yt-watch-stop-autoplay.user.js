@@ -21,6 +21,8 @@
     'use strict';
 
     let playAllowed = false;
+    let allowedVideoId = null;
+    let navigating = false;
     let currentVideoId = null;
     let overlayEl = null;
 
@@ -43,6 +45,16 @@
     function isMainVideo(el) {
         return el instanceof HTMLMediaElement &&
             (el.closest('#movie_player') || el.closest('#shorts-player') || el.closest('#c4-player'));
+    }
+
+    function isPlayAllowed(video) {
+        if (playAllowed) return true;
+        if (navigating || !allowedVideoId) return false;
+        const player = video.closest('#movie_player, #shorts-player, #c4-player');
+        if (player?.getVideoData?.().video_id !== allowedVideoId) return false;
+        // The player can still report the old id while the URL already names the next video
+        const urlId = new URLSearchParams(location.search).get('v') || /^\/shorts\/([^/]+)/.exec(location.pathname)?.[1];
+        return !urlId || urlId === allowedVideoId;
     }
 
     function isLiveVideo(video) {
@@ -239,7 +251,7 @@
     const nativePlay = HTMLMediaElement.prototype.play;
 
     HTMLMediaElement.prototype.play = function (...args) {
-        if (isMainVideo(this) && !playAllowed) {
+        if (isMainVideo(this) && !isPlayAllowed(this)) {
             return Promise.reject(new DOMException('play() blocked', 'NotAllowedError'));
         }
         return nativePlay.apply(this, args);
@@ -247,7 +259,7 @@
 
     document.addEventListener('play', (event) => {
         const target = event.target;
-        if (isMainVideo(target) && !playAllowed) {
+        if (isMainVideo(target) && !isPlayAllowed(target)) {
             target.pause();
             if (!isLiveVideo(target)) target.currentTime = 0;
         }
@@ -315,6 +327,7 @@
 
         overlay.addEventListener('click', () => {
             playAllowed = true;
+            allowedVideoId = videoId;
             removeOverlay();
 
             const video = player.querySelector('video.html5-main-video');
@@ -879,6 +892,7 @@
 
             currentVideoId = active.videoId;
             playAllowed = false;
+            allowedVideoId = null;
             const { player, video, videoId } = active;
             stopCurrentVideo(video);
             showOverlay(player, videoId);
@@ -899,8 +913,12 @@
 
     document.addEventListener('yt-navigate-start', () => {
         playAllowed = false;
+        navigating = true;
     });
-    document.addEventListener('yt-navigate-finish', handleVideoChange);
+    document.addEventListener('yt-navigate-finish', () => {
+        navigating = false;
+        handleVideoChange();
+    });
     document.addEventListener('DOMContentLoaded', handleVideoChange);
     handleVideoChange();
 })();

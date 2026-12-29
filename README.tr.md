@@ -77,6 +77,7 @@ Tarayıcı bir video dosyasını doğrudan oynattığında ya da sayfa tarayıc�
 - Sol ve sağ ok: 10 saniye geri ya da ileri. Shift basılıyken 30 saniye.
 - Zaman çubuğunun üstünde tekerlek: her çentikte 10 saniye, Shift ile 30. Yukarı kaydırmak ileri sarar.
 - Sessiz düğmesi ya da ses çubuğunun üstünde tekerlek: ses %5 artar ya da azalır.
+- Ses kontrolüyle tam ekran düğmesi arasında oynatma hızı düğmesi, onlarla birlikte görünüp gizlenir: üstünde tekerlek çevirince 0,25x ile 4x arasında 0,25x adımlarla değişir, tıklayınca 1x'e döner. Firefox'ta çubuğun üstünde durur, tam ekranda orada yalnız tekerlek çalışır. 440 pikselden dar oynatıcılarda çıkmaz.
 - Videolar kendi kendine başlamaz, oynat'a basmanı bekler; bu sırada önden yüklenmeye devam eder.
 - Seçtiğin ses seviyesi ve sessiz ayarı, hangi sitede olursa olsun sonraki videoya taşınır. Sitenin kendi yaptığı değişiklikler hatırlanmaz.
 - Firefox: arka plan sekmesinde açılan video, o sekmeye geçene kadar indirilmez; diğer sekmelerini yavaşlatmaz.

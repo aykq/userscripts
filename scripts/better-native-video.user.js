@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Better Native Video
 // @namespace    https://github.com/aykq/userscripts
-// @version      1.9
+// @version      1.10
 // @description  Left/Right arrows and the mouse wheel over the timeline seek 10 seconds (30 with Shift) on native HTML5 video controls, which no longer autoplay and remember the last volume; the wheel over the mute button and volume slider changes volume, and in Firefox videos opened in background tabs wait to download until the tab is shown. On media-chrome players (Immich) the wheel seeks over the timeline and changes volume over the volume control.
 // @author       aykq
 // @license      MIT
@@ -191,6 +191,7 @@
       if (up === null) return;
       if (onVolume) {
         changeVolume(video, up);
+        saveVolume(video);
         return;
       }
       const step = e.shiftKey ? SHIFT_STEP : STEP;
@@ -199,10 +200,43 @@
   };
 
   const VOLUME_KEY = 'volume';
+  const PLAYBACK_START_MS = 500;
+  const DRAG_GAP_MS = 1500;
+  const known = new WeakMap();
+  const startedAt = new WeakMap();
+  let userChangedAt = -Infinity;
+
+  const remember = (video) => known.set(video, { volume: video.volume, muted: video.muted });
+
+  // Only the part that changed is saved: muting a video the site turned down must not save the site's level.
+  const saveVolume = (video) => {
+    const before = known.get(video);
+    if (!before) return;
+    const saved = { volume: 1, muted: false, ...GM_getValue(VOLUME_KEY, null) };
+    if (video.volume !== before.volume) saved.volume = video.volume;
+    if (video.muted !== before.muted) saved.muted = video.muted;
+    remember(video);
+    GM_setValue(VOLUME_KEY, saved);
+  };
+
+  // Clicks on the native controls never reach the page; they only show up as focus on the video plus user activation.
+  const isUserChange = (video) => {
+    const now = performance.now();
+    if (video.getRootNode().activeElement !== video) return false;
+    // Sites often set their own volume as soon as playback starts, right after the user's click on play.
+    if (now - (startedAt.get(video) ?? -Infinity) < PLAYBACK_START_MS) return false;
+    // Activation runs out after a few seconds, also in the middle of a long drag on the slider.
+    const active = navigator.userActivation?.isActive ?? true;
+    if (!active && now - userChangedAt > DRAG_GAP_MS) return false;
+    userChangedAt = now;
+    return true;
+  };
+
   const autoplayBlocked = new WeakSet();
   const prepare = (video) => {
     if (!video.controls || video.dataset.bnvReady) return;
     video.dataset.bnvReady = '1';
+    remember(video);
     if (video.autoplay) {
       video.autoplay = false;
       // Without autoplay, Chromium stops buffering a paused video after a few seconds of data.
@@ -215,6 +249,11 @@
       video.muted = saved.muted;
     }
   };
+  for (const type of ['loadstart', 'loadedmetadata', 'canplay', 'play']) {
+    window.addEventListener(type, (e) => {
+      if (e.target instanceof HTMLVideoElement) startedAt.set(e.target, performance.now());
+    }, true);
+  }
   window.addEventListener('loadstart', (e) => {
     if (e.target instanceof HTMLVideoElement) prepare(e.target);
   }, true);
@@ -230,7 +269,8 @@
   window.addEventListener('volumechange', (e) => {
     const video = e.target;
     if (!(video instanceof HTMLVideoElement) || !video.dataset.bnvReady) return;
-    GM_setValue(VOLUME_KEY, { volume: video.volume, muted: video.muted });
+    if (isUserChange(video)) saveVolume(video);
+    else remember(video);
   }, true);
   const prepareExisting = () => document.querySelectorAll('video').forEach((v) => {
     const wasPlaying = !v.paused;

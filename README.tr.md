@@ -78,7 +78,7 @@ Tarayıcı bir video dosyasını doğrudan oynattığında ya da sayfa tarayıc�
 - Zaman çubuğunun üstünde tekerlek: her çentikte 10 saniye, Shift ile 30. Yukarı kaydırmak ileri sarar.
 - Sessiz düğmesi ya da ses çubuğunun üstünde tekerlek: ses %5 artar ya da azalır.
 - Videolar kendi kendine başlamaz, oynat'a basmanı bekler; bu sırada önden yüklenmeye devam eder.
-- Son ses seviyesi ve sessiz ayarı, hangi sitede olursa olsun sonraki videoya taşınır.
+- Seçtiğin ses seviyesi ve sessiz ayarı, hangi sitede olursa olsun sonraki videoya taşınır. Sitenin kendi yaptığı değişiklikler hatırlanmaz.
 - Firefox: arka plan sekmesinde açılan video, o sekmeye geçene kadar indirilmez; diğer sekmelerini yavaşlatmaz.
 
 Her sitede çalışır ama yalnız tarayıcının kendi kontrollerini gösteren videolara dokunur; kendi kontrolleri olan oynatıcılar (YouTube, Twitch vb.) etkilenmez. Userscript yöneticisinin dosya URL'lerine erişimine izin verdiysen yerel dosyalarda da çalışır.

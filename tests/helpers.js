@@ -56,7 +56,7 @@ export class FakeElement extends Target {
   getAttribute(k) { return this.attrs[k] ?? null; }
   removeAttribute(k) { delete this.attrs[k]; }
   hasAttribute(k) { return k in this.attrs; }
-  getRootNode() { return { activeElement: this }; }
+  getRootNode() { return { activeElement: this.focused === false ? null : this }; }
   dispatchEvent() { return true; }
   blur() {}
   focus() {}

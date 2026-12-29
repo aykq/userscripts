@@ -28,18 +28,21 @@ function load({ videos = [], stored, hidden = false, activation = { isActive: fa
   const document = Object.assign(new Target(), {
     hidden, fullscreenEnabled: true, fullscreenElement: null, querySelectorAll: () => videos,
   });
+  const time = { now: 10000 };
   const store = stored === undefined ? {} : { volume: stored };
   run('better-native-video', {
     window, document, navigator: { userActivation: activation },
     Element: FakeElement, HTMLElement: FakeElement, HTMLVideoElement: Media, HTMLMediaElement: Media,
     GM_getValue: (k, d) => store[k] ?? d, GM_setValue: (k, v) => { store[k] = v; },
-    requestAnimationFrame: () => {}, setTimeout,
+    requestAnimationFrame: () => {}, setTimeout, performance: { now: () => time.now },
   });
   const send = (type, props) => { const e = event(props); window.emit(type, e); return e; };
   const start = () => send('loadedmetadata', { target: new Media() });
   const key = (video, k, extra) => send('keydown', { key: k, target: video, ...extra });
   const wheel = (video, extra) => send('wheel', { target: video, deltaY: -100, clientX: 100, clientY: 440, ...extra });
-  return { window, document, store, send, start, key, wheel };
+  // A change made by the user on the native controls, some time after playback began.
+  const userSets = (video, change) => { time.now += 1000; activation.isActive = true; Object.assign(video, change); send('volumechange', { target: video }); activation.isActive = false; };
+  return { window, document, store, send, start, key, wheel, time, activation, userSets };
 }
 
 test('arrows seek 10 seconds, 30 with Shift, within the video', () => {
@@ -123,8 +126,7 @@ test('volume and mute are remembered and applied to the next video', () => {
   const p = load(); p.start();
   const a = new Media();
   p.send('loadstart', { target: a });
-  a.volume = 0.3; a.muted = true;
-  p.send('volumechange', { target: a });
+  p.userSets(a, { volume: 0.3, muted: true });
   const b = new Media();
   p.send('loadstart', { target: b });
   assert.deepEqual([b.volume, b.muted], [0.3, true]);
@@ -135,9 +137,60 @@ test('a corrupt remembered volume is replaced by the next change', () => {
   const v = new Media({ autoplay: true });
   assert.throws(() => p.send('loadstart', { target: v }));
   assert.equal(v.autoplay, false);
-  v.volume = 0.6;
-  p.send('volumechange', { target: v });
+  p.userSets(v, { volume: 0.6 });
   assert.equal(p.store.volume.volume, 0.6);
+});
+
+const ready = (p, props) => { const v = new Media(props); p.send('loadstart', { target: v }); return v; };
+
+test('volume changes made by the site are not remembered', () => {
+  const site = (v) => { v.volume = 0.2; v.muted = true; };
+  for (const [name, act] of Object.entries({
+    'on its own': (p, v) => { p.time.now += 9000; },
+    'on a click elsewhere': (p, v) => { p.time.now += 9000; p.activation.isActive = true; v.focused = false; },
+    'when the user presses play': (p, v) => { p.time.now += 9000; p.activation.isActive = true; p.send('play', { target: v }); p.time.now += 50; },
+  })) {
+    const p = load({ stored: { volume: 0.8, muted: false } }); p.start();
+    const v = ready(p);
+    act(p, v); site(v);
+    p.send('volumechange', { target: v });
+    assert.deepEqual(p.store.volume, { volume: 0.8, muted: false }, name);
+  }
+});
+
+test('only what the user changed is remembered on a video the site turned down', () => {
+  const p = load({ stored: { volume: 0.8, muted: false } }); p.start();
+  const v = ready(p);
+  v.volume = 0.2;
+  p.send('volumechange', { target: v });
+  p.userSets(v, { muted: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.store.volume)), { volume: 0.8, muted: true });
+  p.userSets(v, { volume: 0.4 });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.store.volume)), { volume: 0.4, muted: true });
+});
+
+test('a slow drag on the slider is remembered to its end', () => {
+  const p = load(); p.start();
+  const v = ready(p);
+  p.userSets(v, { volume: 0.9 });
+  for (const volume of [0.7, 0.5, 0.3]) {
+    p.time.now += 1200;
+    v.volume = volume;
+    p.send('volumechange', { target: v });
+  }
+  assert.equal(p.store.volume.volume, 0.3);
+  p.time.now += 5000;
+  v.volume = 0.1;
+  p.send('volumechange', { target: v });
+  assert.equal(p.store.volume.volume, 0.3);
+});
+
+test('the wheel over the volume pill is remembered', () => {
+  const p = load({ stored: { volume: 0.5, muted: true } }); p.start();
+  const v = ready(p);
+  p.send('volumechange', { target: v });
+  p.wheel(v, { clientX: 650, clientY: 400 });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.store.volume)), { volume: 0.55, muted: false });
 });
 
 test('Firefox: the wheel over its volume slider changes volume, not position', () => {

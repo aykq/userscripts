@@ -50,7 +50,7 @@ export class FakeElement extends Target {
   matches(selector) { return this.selectors.includes(selector); }
   closest(selector) { return this.ancestors.includes(selector) ? this : null; }
   getBoundingClientRect() { return this.rect; }
-  appendChild(child) { this.children.push(child); child.parent = this; return child; }
+  appendChild(child) { this.children.push(child); child.parent = this; child.parentElement = this; return child; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return this.attrs[k] ?? null; }

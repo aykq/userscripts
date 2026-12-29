@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Stop Autoplay + HQ Thumbnail
 // @namespace    https://github.com/aykq/userscripts
-// @version      1.26
+// @version      1.28
 // @description  Stops YouTube videos from autoplaying and shows a high quality thumbnail until you click. Adds scroll controls for volume (up to 300%), speed (0.25x-8x) and seeking, remembers your video quality, and jumps to chapter starts with a middle click on the progress bar. Can raise YouTube's read-ahead buffer to about two minutes. Every mouse control, the look tweaks and the buffer option can be switched on or off from the userscript manager menu.
 // @author       aykq
 // @license      MIT
@@ -252,6 +252,7 @@
 
     HTMLMediaElement.prototype.play = function (...args) {
         if (isMainVideo(this) && !isPlayAllowed(this)) {
+            watchForPlayer();
             return Promise.reject(new DOMException('play() blocked', 'NotAllowedError'));
         }
         return nativePlay.apply(this, args);
@@ -262,19 +263,27 @@
         if (isMainVideo(target) && !isPlayAllowed(target)) {
             target.pause();
             if (!isLiveVideo(target)) target.currentTime = 0;
+            watchForPlayer();
         }
     }, true);
 
     function findActivePlayer() {
-        for (const id of ['movie_player', 'shorts-player', 'c4-player']) {
+        const ids = location.pathname?.startsWith('/shorts/')
+            ? ['shorts-player', 'movie_player', 'c4-player']
+            : ['movie_player', 'shorts-player', 'c4-player'];
+        let hidden = null;
+        for (const id of ids) {
             const player = document.getElementById(id);
             if (!player || typeof player.getVideoData !== 'function') continue;
             const videoId = player.getVideoData().video_id;
             if (!videoId) continue;
             const video = player.querySelector('video.html5-main-video');
-            if (video) return { player, video, videoId };
+            if (!video) continue;
+            // YouTube keeps the players of earlier pages in the DOM, hidden and still holding their video id
+            if (player.getBoundingClientRect().width > 0) return { player, video, videoId };
+            hidden = hidden || { player, video, videoId };
         }
-        return null;
+        return hidden;
     }
 
     function removeOverlay() {
@@ -425,15 +434,14 @@
     const VOLUME_STEP_PERCENT = 5;
     let audioCtx = null;
     let gainNode = null;
-    let boostSource = null;
-    let boostSourceVideo = null;
+    const audioGraphs = new WeakMap();
     let currentVolumePercent = 100;
 
     function ensureAudioGraph(video) {
-        if (boostSourceVideo === video && gainNode) return;
-
-        if (boostSource) {
-            try { boostSource.disconnect(); } catch (e) {}
+        const existing = audioGraphs.get(video);
+        if (existing) {
+            gainNode = existing;
+            return;
         }
 
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -443,11 +451,13 @@
                 if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
             });
         }
-        boostSource = audioCtx.createMediaElementSource(video);
-        gainNode = audioCtx.createGain();
-        gainNode.gain.value = 1;
-        boostSource.connect(gainNode).connect(audioCtx.destination);
-        boostSourceVideo = video;
+        // A media element gets one source node for life: disconnecting it would leave the video silent for good
+        const source = audioCtx.createMediaElementSource(video);
+        const gain = audioCtx.createGain();
+        gain.gain.value = 1;
+        source.connect(gain).connect(audioCtx.destination);
+        audioGraphs.set(video, gain);
+        gainNode = gain;
     }
 
     function tryEnsureAudioGraph(video) {
@@ -638,6 +648,29 @@
         });
     }
 
+    const WHEEL_NOTCH = 100;
+    let wheelAcc = 0;
+    let wheelControl = null;
+
+    function wheelDirection(event, control) {
+        if (control !== wheelControl) {
+            wheelControl = control;
+            wheelAcc = 0;
+        }
+        const delta = event.deltaY * (event.deltaMode === 0 ? 1 : WHEEL_NOTCH);
+        // Mouse notches vary in size (100, 120, ...): exactly one step each, or leftovers add extra steps
+        if (Math.abs(delta) >= WHEEL_NOTCH / 2) {
+            wheelAcc = 0;
+            return delta < 0 ? 1 : -1;
+        }
+        if (Math.sign(delta) !== Math.sign(wheelAcc)) wheelAcc = 0;
+        wheelAcc += delta;
+        if (Math.abs(wheelAcc) < WHEEL_NOTCH) return 0;
+        const direction = wheelAcc < 0 ? 1 : -1;
+        wheelAcc = 0;
+        return direction;
+    }
+
     const SPEED_WHEEL_MIN_INTERVAL_MS = 80;
     let lastSpeedWheelAt = 0;
 
@@ -664,6 +697,9 @@
         event.preventDefault();
         event.stopPropagation();
 
+        const direction = wheelDirection(event, 'speed');
+        if (!direction) return;
+
         const now = performance.now();
         if (now - lastSpeedWheelAt < SPEED_WHEEL_MIN_INTERVAL_MS) return;
         lastSpeedWheelAt = now;
@@ -673,7 +709,7 @@
 
         syncPlaybackRateFromVideo(video);
 
-        const next = stepPlaybackRate(desiredPlaybackRate, event.deltaY < 0 ? 1 : -1);
+        const next = stepPlaybackRate(desiredPlaybackRate, direction);
 
         if (next !== desiredPlaybackRate) {
             desiredPlaybackRate = next;
@@ -708,6 +744,11 @@
         '1-1': PLAYPAUSE_CLICK,
     };
 
+    const SEEK_STEP = 5;
+    const INDICATOR_MS = 700;
+    let seekTotal = 0;
+    let lastSeekAt = 0;
+
     function seekVideo(event, player) {
         const state = player.getPlayerState();
         if (state !== YT_PLAYER_STATE_PLAYING && state !== YT_PLAYER_STATE_BUFFERING) return;
@@ -715,13 +756,19 @@
         event.preventDefault();
         event.stopPropagation();
 
-        const duration = player.getDuration();
-        const current = player.getCurrentTime();
-        const step = event.deltaY < 0 ? 5 : -5;
-        const next = Math.min(duration, Math.max(0, current + step));
+        const direction = wheelDirection(event, 'seek');
+        if (!direction) return;
 
+        const current = player.getCurrentTime();
+        const next = Math.min(player.getDuration(), Math.max(0, current + direction * SEEK_STEP));
         player.seekTo(next, true);
-        showIndicator(player, step > 0 ? '+5s' : '-5s');
+
+        const now = performance.now();
+        if (now - lastSeekAt > INDICATOR_MS) seekTotal = 0;
+        lastSeekAt = now;
+        seekTotal += next - current;
+        const seconds = Math.round(seekTotal);
+        showIndicator(player, `${seconds > 0 ? '+' : ''}${seconds}s`);
     }
 
     function toggleWatchPlayback(event, player) {
@@ -745,9 +792,12 @@
         event.preventDefault();
         event.stopPropagation();
 
+        const direction = wheelDirection(event, 'volume');
+        if (!direction) return;
+
         syncVolumeFromPlayer(player);
 
-        const next = stepVolume(currentVolumePercent, event.deltaY < 0 ? 1 : -1);
+        const next = stepVolume(currentVolumePercent, direction);
 
         if (next !== currentVolumePercent) {
             currentVolumePercent = next;
@@ -777,8 +827,8 @@
                 pointerEvents: 'none',
                 transition: 'opacity 0.2s ease',
             });
-            player.appendChild(indicatorEl);
         }
+        if (indicatorEl.parentElement !== player) player.appendChild(indicatorEl);
 
         indicatorEl.textContent = text;
         indicatorEl.style.opacity = '1';
@@ -786,7 +836,7 @@
         clearTimeout(indicatorTimeout);
         indicatorTimeout = setTimeout(() => {
             if (indicatorEl) indicatorEl.style.opacity = '0';
-        }, 700);
+        }, INDICATOR_MS);
     }
 
     function resolveZone(event) {
@@ -811,6 +861,12 @@
     }
 
     window.addEventListener('wheel', (event) => {
+        // Must be read before deltaX/deltaY: otherwise Firefox reports mouse notches in pixels, too small to count as a step
+        void event.deltaMode;
+        // Ctrl+wheel is the browser's zoom; sideways scrolling (Shift+wheel too) carries no up or down
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+
         const zone = resolveZone(event);
         if (!zone) return;
 
@@ -884,11 +940,25 @@
         player.seekTo(start, true);
     }, { capture: true });
 
+    let playerPoll = null;
+    let playerPollEnd = null;
+
+    function watchForPlayer() {
+        if (!playerPoll && !overlayEl) handleVideoChange();
+    }
+
+    function stopPlayerPoll() {
+        clearInterval(playerPoll);
+        clearTimeout(playerPollEnd);
+        playerPoll = null;
+    }
+
     function handleVideoChange() {
-        const waitForPlayer = setInterval(() => {
+        stopPlayerPoll();
+        playerPoll = setInterval(() => {
             const active = findActivePlayer();
             if (!active || active.videoId === currentVideoId) return;
-            clearInterval(waitForPlayer);
+            stopPlayerPoll();
 
             currentVideoId = active.videoId;
             playAllowed = false;
@@ -908,7 +978,7 @@
             guardPlaybackRate(video);
         }, 100);
 
-        setTimeout(() => clearInterval(waitForPlayer), 15000);
+        playerPollEnd = setTimeout(stopPlayerPoll, 15000);
     }
 
     document.addEventListener('yt-navigate-start', () => {

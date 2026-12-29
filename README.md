@@ -26,7 +26,7 @@ Scroll with the cursor over the video. The player is split into three columns an
 - Middle column: seek 5 seconds forward or back. Click to play or pause.
 - Right column: volume from 0% to 300% in steps of 5.
 
-Scrolling only works while the video is playing. When it is paused, scrolling moves the page as usual. It also works on Shorts and on channel trailers.
+Scrolling only works while the video is playing. When it is paused, scrolling moves the page as usual. It also works on Shorts and on channel trailers. Ctrl+wheel still zooms the page, and sideways scrolling is left to the page. On a touchpad, small movements add up to one step.
 
 A click anywhere else on the video plays or pauses it, so the whole player behaves the same, and YouTube's own play/pause icon does not flash. In the left column a click on a paused video plays it.
 

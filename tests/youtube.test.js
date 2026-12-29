@@ -36,10 +36,10 @@ function load({ gm = {}, local = storage(), session = storage(), player = true, 
   const bar = new FakeElement({ rect: { left: 0, width: 600 } });
   const playerEl = Object.assign(new FakeElement({ q: { 'video.html5-main-video': video, '.ytp-progress-bar': bar } }), api);
   video.closest = () => playerEl;
-  const state = { player: player ? playerEl : null, flexy: null, cookie };
+  const state = { player: player ? playerEl : null, flexy: null, cookie, others: {} };
   const document = Object.assign(new Target(), {
     head: new FakeElement(), hidden: false,
-    getElementById: (id) => (id === 'movie_player' ? state.player : null),
+    getElementById: (id) => (id === 'movie_player' ? state.player : state.others[id] ?? null),
     querySelector: (s) => (s === 'ytd-watch-flexy' ? state.flexy : null),
     querySelectorAll: () => [],
     createElement: () => new FakeElement(),
@@ -62,9 +62,10 @@ function load({ gm = {}, local = storage(), session = storage(), player = true, 
   const overlay = () => playerEl.children.find((c) => c.id === 'ytp-custom-thumbnail-overlay');
   const clickOverlay = () => overlay().emit('click', event());
   // column: 0 speed, 1 seek, 2 volume
-  const wheel = (column, deltaY = -100) => { t.tick(100); return winEvent('wheel', { target: video, clientX: 150 + 300 * column, clientY: 100, deltaY }); };
+  const notch = (column, deltaY = -100, more = {}) => winEvent('wheel', { target: video, clientX: 150 + 300 * column, clientY: 100, deltaY, ...more });
+  const wheel = (column, deltaY, more) => { t.tick(100); const e = notch(column, deltaY, more); t.tick(200); return e; };
   const click = (column, row = 0) => winEvent('click', { target: video, clientX: 150 + 300 * column, clientY: 100 + 200 * row });
-  return { t, ctx, location, window, document, video, player: playerEl, state, store, menu, local, session, docEvent, winEvent, overlay, clickOverlay, wheel, click };
+  return { t, ctx, location, window, document, video, player: playerEl, state, store, menu, local, session, docEvent, winEvent, overlay, clickOverlay, notch, wheel, click };
 }
 
 const playing = (opts) => { const p = load(opts); p.clickOverlay(); return p; };
@@ -192,6 +193,59 @@ test('wheel: seek 5 s within the video, only while playing', () => {
   p.player.state = 2;
   assert.equal(p.wheel(1).defaultPrevented, false);
   assert.equal(p.player.time, 600);
+});
+
+test('every notch seeks right away and the label adds them up', () => {
+  const p = playing();
+  const label = () => p.player.children.at(-1).textContent;
+  for (let i = 1; i <= 4; i++) {
+    p.notch(1);
+    assert.equal(p.player.time, 100 + 5 * i);
+    assert.equal(label(), `+${5 * i}s`);
+    p.t.tick(50);
+  }
+  p.notch(1, 100);
+  assert.equal(label(), '+15s');
+  p.t.tick(800);
+  p.notch(1, 100);
+  assert.equal(label(), '-5s');
+  p.t.tick(800);
+  p.player.time = 598;
+  p.notch(1);
+  assert.equal(label(), '+2s');
+});
+
+test('browser zoom and sideways scrolling are left alone', () => {
+  for (const [deltaY, more] of [[-100, { ctrlKey: true }], [-100, { metaKey: true }], [0, { deltaX: 100 }], [0, { deltaX: -100, shiftKey: true }], [-5, { deltaX: 40 }]]) {
+    const p = playing();
+    for (const column of [0, 1, 2]) assert.equal(p.wheel(column, deltaY, more).defaultPrevented, false);
+    assert.deepEqual([p.player.time, p.player.volume, p.video.playbackRate], [100, 40, 1]);
+  }
+});
+
+test('Firefox: a small-font mouse notch is still one step', () => {
+  const p = playing();
+  // Firefox reports lines only to pages that read deltaMode first; otherwise pixels, here 3 lines of 12 px.
+  let asked = false;
+  const e = event({ target: p.video, clientX: 750, clientY: 100 });
+  Object.defineProperties(e, {
+    deltaMode: { get() { asked = true; return 1; } },
+    deltaY: { get: () => (asked ? -3 : -36) },
+  });
+  p.window.emit('wheel', e);
+  assert.equal(p.player.volume, 45);
+});
+
+test('small touchpad deltas add up to one step, a mouse notch is always one step', () => {
+  const p = playing();
+  for (let i = 0; i < 12; i++) assert.ok(p.notch(2, -8).defaultPrevented);
+  assert.equal(p.player.volume, 40);
+  p.notch(2, -8);
+  assert.equal(p.player.volume, 45);
+  for (const delta of [-120, -66, -240]) p.notch(2, delta);
+  assert.equal(p.player.volume, 60);
+  p.notch(2, 3, { deltaMode: 1 });
+  assert.equal(p.player.volume, 55);
 });
 
 test('wheel does nothing while the thumbnail is up or over the bottom third', () => {
@@ -324,4 +378,83 @@ test('the buffer limit is raised only for the field holding the default', async 
   assert.equal(read('(() => { const o = {}; o.zz = 20971520; o.zz = 2e8; return o.zz; })()'), 2e8);
   p.menu.bufferBoost.fn();
   assert.equal(read('(() => { const o = {}; o.zz = 20971520; return o.zz; })()'), 20971520);
+});
+
+function addShorts(p, id) {
+  const video = new p.ctx.HTMLMediaElement({ tagName: 'VIDEO', ancestors: ['#shorts-player'] });
+  const el = new FakeElement({ q: { 'video.html5-main-video': video } });
+  for (const [k, v] of Object.entries(p.player)) if (typeof v === 'function') el[k] = v;
+  Object.assign(el, { id, state: 1, time: 0, volume: 40, rate: 1, levels: [], playVideo() { video.play(); } });
+  video.closest = (s) => (s.includes('#shorts-player') ? el : null);
+  p.state.others['shorts-player'] = el;
+  return { el, video, overlay: () => el.children.find((c) => c.id === 'ytp-custom-thumbnail-overlay') };
+}
+const hide = (el) => { el.rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; };
+const show = (el) => { el.rect = new FakeElement().rect; };
+
+test('Shorts get their thumbnail while the hidden watch player still holds its video', () => {
+  const p = playing();
+  hide(p.player);
+  const s = addShorts(p, 'sss');
+  navigate(p, { pathname: '/shorts/sss', search: '' });
+  p.t.tick(200);
+  assert.ok(s.overlay());
+  s.overlay().emit('click', event());
+  assert.equal(s.video.paused, false);
+});
+
+test('a channel trailer is found although the hidden watch player comes first', () => {
+  const p = playing();
+  hide(p.player);
+  const s = addShorts(p, 'ttt');
+  p.state.others = { 'c4-player': s.el };
+  navigate(p, { pathname: '/@someone', search: '' });
+  p.t.tick(200);
+  assert.ok(s.overlay());
+});
+
+test('going from a video to Shorts and back keeps every video connected to the speakers', () => {
+  const p = load();
+  const made = new Map();
+  p.window.AudioContext = class {
+    destination = 'speakers';
+    addEventListener() {}
+    createMediaElementSource(video) {
+      if (made.has(video)) throw new Error('InvalidStateError');
+      const node = { cut: false, connect: (n) => n, disconnect() { node.cut = true; } };
+      made.set(video, node);
+      return node;
+    }
+    createGain() { return { gain: { value: 0 }, connect() {} }; }
+  };
+  p.clickOverlay();
+  hide(p.player);
+  const s = addShorts(p, 'sss');
+  navigate(p, { pathname: '/shorts/sss', search: '' });
+  p.t.tick(200);
+  s.overlay().emit('click', event());
+  hide(s.el); show(p.player);
+  p.player.id = 'bbb';
+  navigate(p, { pathname: '/watch', search: '?v=bbb' });
+  p.t.tick(200);
+  p.clickOverlay();
+  assert.equal(made.size, 2);
+  assert.ok([...made.values()].every((n) => !n.cut));
+  p.wheel(2);
+  assert.ok(p.player.children.some((c) => c.textContent === '45%'));
+});
+
+test('a player that loads after polling stopped still gets its thumbnail', async () => {
+  const p = load({ player: false });
+  p.t.tick(20000);
+  p.state.player = p.player;
+  await assert.rejects(p.video.play());
+  p.t.tick(200);
+  assert.ok(p.overlay());
+  const q = load({ player: false });
+  q.t.tick(20000);
+  q.state.player = q.player;
+  q.docEvent('play', { target: q.video });
+  q.t.tick(200);
+  assert.ok(q.overlay());
 });

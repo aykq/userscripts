@@ -26,7 +26,7 @@ YouTube bir izleme sayfasını, Shorts'u ya da kanal sayfasını açtığında v
 - Orta sütun: 5 saniye ileri ya da geri sarar. Tıklayınca oynatır ya da duraklatır.
 - Sağ sütun: ses, %0 ile %300 arası, %5'lik adımlarla.
 
-Scroll yalnız video oynarken çalışır. Duraklatılmışsa scroll sayfayı normal kaydırır. Shorts'ta ve kanal tanıtım videolarında da çalışır.
+Scroll yalnız video oynarken çalışır. Duraklatılmışsa scroll sayfayı normal kaydırır. Shorts'ta ve kanal tanıtım videolarında da çalışır. Ctrl+tekerlek sayfayı yakınlaştırmaya devam eder, yana kaydırma da sayfaya kalır. Dokunmatik yüzeyde küçük hareketler birikip bir adım olur.
 
 Videonun geri kalan her yerine tıklamak da oynatır ya da duraklatır; böylece oynatıcının her noktası aynı davranır ve YouTube'un kendi oynat/duraklat simgesi çıkmaz. Sol sütunda duraklatılmış videoya tıklamak onu oynatır.
 

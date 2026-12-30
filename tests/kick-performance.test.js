@@ -11,20 +11,18 @@ class MouseEvent {
   constructor(type, props) { Object.assign(this, event({ buttons: 0 }), props, { type }); }
 }
 
-function load(localStorage, { styles = [], rootStyle = '' } = {}) {
+function load(localStorage) {
   const theirs = { theirs: true };
-  const root = new Element({ attrs: { style: rootStyle } });
-  const document = { adoptedStyleSheets: [theirs], documentElement: root, head: new Element(), querySelectorAll: () => styles };
+  const document = { adoptedStyleSheets: [theirs] };
   class CSSStyleSheet { replaceSync(css) { this.css = css; } }
-  class MutationObserver { observe() {} }
   const window = new Target();
-  run('kick-performance', { document, localStorage, CSSStyleSheet, MutationObserver, Element, HTMLStyleElement: Element, window });
+  run('kick-performance', { document, localStorage, CSSStyleSheet, Element, window });
   const fire = (type, props) => {
     const e = new MouseEvent(type, props);
     window.emit(type, e);
     return e;
   };
-  return { document, theirs, root, fire };
+  return { document, theirs, fire };
 }
 
 test('turns ambient mode off in the format Kick stores it', () => {
@@ -69,12 +67,4 @@ test('reports leaving for a button as leaving for its parent', () => {
   assert.ok(fire('pointerout', { target: outside, relatedTarget: button }).stopped);
   assert.equal(outside.received.length, 1);
   assert.equal(outside.received[0].relatedTarget, parent);
-});
-
-test("moves every Mo'Kick settings selector to data attributes", () => {
-  const style = new Element({ textContent: ':root[style*="--ad: 1;"] a{} :root:not([style*="--ad: 1;"])[style*="--big: 2;"] b{}' });
-  const { root } = load(storage(), { styles: [style], rootStyle: '--ad: 1; --big: 3;' });
-  assert.equal(style.textContent, ':root[data-mk-ad="1"] a{} :root:not([data-mk-ad="1"])[data-mk-big="2"] b{}');
-  assert.equal(root.getAttribute('data-mk-ad'), '1');
-  assert.equal(root.getAttribute('data-mk-big'), '3');
 });

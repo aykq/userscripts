@@ -111,7 +111,6 @@ Kick's new design is full of visual effects. They make the site feel heavy and k
 - Decorative animations that never stop are off. The gifter ranking above the chat only scrolls while the cursor is over it.
 - When you move the mouse over the player, the buttons and their labels show up right away. The labels are plain text, so moving across the buttons takes much less CPU.
 - Menus, the sidebar and the rest of the page open without slow transitions.
-- If you use the Mo'Kick extension, new chat messages take much less work to draw. Mo'Kick's own settings keep working as before.
 
 In my tests, the browser's graphics load while watching a live stream dropped by about half. The result depends on your computer and the stream.
 

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Kick Performance
 // @namespace    https://github.com/aykq/userscripts
-// @version      1.14
-// @description  Makes kick.com lighter: turns off the glow around the player, the glass blur and the decorative animations, shows the player controls without a delay, and speeds up chat with the Mo'Kick extension.
+// @version      1.15
+// @description  Makes kick.com lighter: turns off the glow around the player, the glass blur and the decorative animations, and shows the player controls without a delay.
 // @author       aykq
 // @license      MIT
 // @homepageURL  https://github.com/aykq/userscripts
@@ -175,60 +175,4 @@
     window.addEventListener(`pointer${kind}`, skipButtonHover, true);
     window.addEventListener(`mouse${kind}`, skipButtonHover, true);
   }
-
-  // Mo'Kick's :root[style*="--name: 1;"] selectors make every inline style change restyle the whole chat, so mirror the values to data attributes.
-  const mirrored = new Set();
-  const watchedStyles = new WeakSet();
-  const rootObserver = new MutationObserver(mirrorSettings);
-
-  function mirrorSettings() {
-    const root = document.documentElement;
-    const inline = root.getAttribute('style') || '';
-    const values = new Map(Array.from(inline.matchAll(/(?:^|;)\s*--([\w-]+)\s*:\s*([^;\s]+)\s*(?=;|$)/g), ([, name, value]) => [name, value]));
-    for (const name of mirrored) {
-      const attribute = `data-mk-${name}`;
-      const value = values.get(name) ?? null;
-      if (root.getAttribute(attribute) === value) continue;
-      if (value === null) root.removeAttribute(attribute);
-      else root.setAttribute(attribute, value);
-    }
-  }
-
-  function rewriteMoKickStyle(style) {
-    const original = style.textContent;
-    const rewritten = original.replace(/\[style\*=["']--([\w-]+)\s*:\s*([^;"'\s]+);?["']\]/g, (_, name, value) => {
-      mirrored.add(name);
-      return `[data-mk-${name}="${value}"]`;
-    });
-    if (rewritten === original) return;
-    // The attributes must exist before the new selectors do, otherwise the settings flash off.
-    mirrorSettings();
-    style.textContent = rewritten;
-    // Watching the mirrored attributes too restores them if Kick's hydration drops them.
-    rootObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['style', ...Array.from(mirrored, (name) => `data-mk-${name}`)],
-    });
-  }
-
-  function trackMoKickStyle(style) {
-    rewriteMoKickStyle(style);
-    if (watchedStyles.has(style)) return;
-    watchedStyles.add(style);
-    new MutationObserver(() => rewriteMoKickStyle(style)).observe(style, { childList: true, characterData: true, subtree: true });
-  }
-
-  function watchHead() {
-    document.querySelectorAll('style.mokick_style').forEach(trackMoKickStyle);
-    new MutationObserver((records) => {
-      for (const { addedNodes } of records) {
-        for (const node of addedNodes) {
-          if (node instanceof HTMLStyleElement && node.classList.contains('mokick_style')) trackMoKickStyle(node);
-        }
-      }
-    }).observe(document.head, { childList: true });
-  }
-
-  if (document.head) watchHead();
-  else document.addEventListener('DOMContentLoaded', watchHead, { once: true });
 })();

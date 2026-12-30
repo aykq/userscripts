@@ -111,7 +111,6 @@ Kick'in yeni tasarımı görsel efektlerle dolu. Bu efektler siteyi ağırlaşt�
 - Sürekli oynayan süs animasyonları durur. Sohbetin üstündeki hediye sıralaması yalnız fareyle üzerine gelince kayar.
 - Fareyi oynatıcının üzerine getirince düğmeler ve etiketleri beklemeden görünür. Etiketler düz yazı olduğu için düğmelerin üstünden geçmek işlemciyi çok daha az yorar.
 - Menüler, yan panel ve sayfanın geri kalanı ağır geçişler olmadan açılır.
-- Mo'Kick eklentisini kullanıyorsan yeni sohbet mesajlarını çizmek çok daha az iş çıkarır. Mo'Kick'in kendi ayarları eskisi gibi çalışır.
 
 Denemelerimde, canlı yayın izlerken tarayıcının grafik yükü yaklaşık yarıya indi. Sonuç bilgisayara ve yayına göre değişir.
 
